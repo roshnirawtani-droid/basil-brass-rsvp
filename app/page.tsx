@@ -68,6 +68,14 @@ export default function Home() {
   const [simText, setSimText] = useState("");
   const [simResult, setSimResult] = useState<unknown>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [health, setHealth] = useState<{ gmail: boolean; gmail_account?: string; monitoring?: { inbox_monitored: boolean; last_inbox_read_at: string | null; cron_active: boolean } } | null>(null);
+
+  useEffect(() => {
+    const load = () => fetch("/api/health", { cache: "no-store" }).then((r) => r.json()).then(setHealth).catch(() => setHealth(null));
+    load();
+    const t = setInterval(load, 60_000);
+    return () => clearInterval(t);
+  }, []);
 
   // ---------- data ----------
   const loadRuns = useCallback(async () => {
@@ -270,7 +278,8 @@ export default function Home() {
             <a href="#report">Report</a>
             <a href="#activity">Activity</a>
           </nav>
-          <div className="icons">
+          <div className="icons" style={{ alignItems: "center" }}>
+            <LiveStatus health={health} now={now} />
             <a className="icon-btn" href="/api/health" target="_blank" rel="noreferrer" title="System health" aria-label="System health">
               <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" strokeWidth="1.8" d="M12 21s-7.5-4.6-9.3-9.2C1.4 8.4 3.6 5 7 5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8C19.5 16.4 12 21 12 21z" /></svg>
             </a>
@@ -584,6 +593,20 @@ export default function Home() {
 }
 
 // ============================================================================
+function LiveStatus({ health, now }: { health: { gmail: boolean; gmail_account?: string; monitoring?: { inbox_monitored: boolean; last_inbox_read_at: string | null; cron_active: boolean } } | null; now: number }) {
+  if (!health) return null;
+  const m = health.monitoring;
+  const live = health.gmail && !!m?.inbox_monitored;
+  const ago = m?.last_inbox_read_at ? Math.max(0, Math.round((now - Date.parse(m.last_inbox_read_at)) / 1000)) : null;
+  const text = !health.gmail ? "Gmail not connected" : live ? `Gmail live · inbox checked ${ago! < 60 ? `${ago}s` : `${Math.round(ago! / 60)}m`} ago` : "Gmail connected · inbox not being checked";
+  return (
+    <span className={`pill ${live ? "pill-open" : "pill-closed"}`} style={!health.gmail ? { background: "var(--bad-bg)", color: "var(--bad)" } : undefined}
+      title={`${health.gmail_account ?? ""}${m ? ` · cron ${m.cron_active ? "active" : "not active"}` : ""}`} role="status">
+      <span className={`dot ${live ? "open" : "closed"}`} /> {text}
+    </span>
+  );
+}
+
 function foodText(g: GuestView): string {
   const want = 1 + g.plusOnes;
   const people = [...g.dietary];

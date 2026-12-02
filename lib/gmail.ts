@@ -19,10 +19,10 @@ function api(): gmail_v1.Gmail {
 }
 
 /** Checks the refresh token works (used by /api/health). */
-export async function gmailOk(): Promise<{ ok: boolean; error?: string }> {
+export async function gmailOk(): Promise<{ ok: boolean; account?: string; error?: string }> {
   try {
     const r = await api().users.getProfile({ userId: "me" });
-    return { ok: !!r.data.emailAddress };
+    return { ok: !!r.data.emailAddress, account: r.data.emailAddress?.toLowerCase() };
   } catch (e) {
     return { ok: false, error: (e as Error).message };
   }

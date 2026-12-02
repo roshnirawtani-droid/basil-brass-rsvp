@@ -11,7 +11,7 @@ import {
   ackMail, clarifyMail, emailGuest, emailHost, escalationMail, finalMail, inBatches, inviteMail, reminderMail, stripQuoted, waitlistMail,
 } from "./emails";
 import { getMessage, gmailMissing, listInboxIds, type InboxMessage } from "./gmail";
-import { getRun, listRuns, lockRun, markSeen, saveRun, seenFilter, unlockRun } from "./store";
+import { getRun, listRuns, lockRun, markSeen, saveRun, seenFilter, setMeta, unlockRun } from "./store";
 
 const iso = (ms = Date.now()) => new Date(ms).toISOString();
 
@@ -223,7 +223,7 @@ export interface TickSummary {
   errors: string[];
 }
 
-export async function tick(opts: { runId?: string } = {}): Promise<TickSummary> {
+export async function tick(opts: { runId?: string; trigger?: "cron" | "page" } = {}): Promise<TickSummary> {
   const out: TickSummary = { ok: true, runs_checked: 0, messages_seen: 0, replies_processed: 0, unmatched: 0, closed: [], skipped_locked: [], errors: [] };
   const nowMs = Date.now();
   const all = await listRuns(100);
@@ -232,9 +232,12 @@ export async function tick(opts: { runId?: string } = {}): Promise<TickSummary> 
   // 1. read the inbox once
   const byRun = new Map<string, { msg: InboxMessage; guestId: string }[]>();
   const unmatchedIds: string[] = [];
-  if (gmailMissing().length === 0 && recent.length) {
+  let inboxOk = false;
+  if (gmailMissing().length === 0) {
     try {
-      const ids = await listInboxIds(50);
+      // the inbox is read on every tick (even with no open run) so Gmail access is proven continuously
+      const ids = recent.length ? await listInboxIds(50) : (await listInboxIds(1), []);
+      inboxOk = true;
       const fresh = await seenFilter(ids.map((m) => m.id));
       out.messages_seen = fresh.length;
       for (const id of fresh) {
@@ -258,7 +261,7 @@ export async function tick(opts: { runId?: string } = {}): Promise<TickSummary> 
     } catch (e) {
       out.errors.push(`inbox: ${(e as Error).message}`);
     }
-  } else if (gmailMissing().length) {
+  } else {
     out.errors.push(`Gmail not configured (missing ${gmailMissing().join(", ")}): inbox not read`);
   }
 
@@ -299,5 +302,10 @@ export async function tick(opts: { runId?: string } = {}): Promise<TickSummary> 
       await unlockRun(snap.id).catch(() => {});
     }
   }
+  out.ok = out.errors.length === 0;
+  const at = iso();
+  await setMeta("last_tick", { at, trigger: opts.trigger ?? "cron", inbox_ok: inboxOk, ...out }).catch(() => {});
+  if (inboxOk) await setMeta("last_inbox_ok", { at }).catch(() => {});
+  if (opts.trigger !== "page") await setMeta("last_cron_tick", { at }).catch(() => {});
   return out;
 }

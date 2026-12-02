@@ -42,6 +42,7 @@ async function db(): Promise<NeonQueryFunction<false, false> | null> {
       await s`CREATE INDEX IF NOT EXISTS runs_created_idx ON runs (created_at DESC)`;
       await s`CREATE TABLE IF NOT EXISTS locks (key text PRIMARY KEY, expires_at timestamptz NOT NULL)`;
       await s`CREATE TABLE IF NOT EXISTS seen_msgs (id text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now())`;
+      await s`CREATE TABLE IF NOT EXISTS meta (key text PRIMARY KEY, value jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`;
     })().catch((e) => {
       gx.__bbSchema = undefined;
       throw e;
@@ -175,5 +176,29 @@ export async function markSeen(ids: string[]): Promise<void> {
       return;
     }
     await s`INSERT INTO seen_msgs (id) SELECT unnest(${ids}::text[]) ON CONFLICT DO NOTHING`;
+  });
+}
+
+// ---------- small key/value metadata (e.g. last tick, for monitoring) ----------
+const memMeta = new Map<string, unknown>();
+
+export async function setMeta(key: string, value: unknown): Promise<void> {
+  await wrap(async () => {
+    const s = await db();
+    if (!s) {
+      memMeta.set(key, value);
+      return;
+    }
+    await s`INSERT INTO meta (key, value, updated_at) VALUES (${key}, ${JSON.stringify(value)}::jsonb, now())
+            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
+  });
+}
+
+export async function getMeta<T>(key: string): Promise<T | null> {
+  return wrap(async () => {
+    const s = await db();
+    if (!s) return (memMeta.get(key) as T) ?? null;
+    const rows = await s`SELECT value FROM meta WHERE key = ${key}`;
+    return rows.length ? (rows[0].value as T) : null;
   });
 }

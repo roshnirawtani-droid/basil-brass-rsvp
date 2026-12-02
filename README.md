@@ -102,7 +102,23 @@ Vercel Hobby cron only runs once a day, so an external scheduler drives the minu
 3. Schedule: **every 1 minute**. Request method: GET. Timeout: 30 s (the maximum on the free plan).
 4. Save, then **Test run**. The response should be JSON like `{"ok":true,"trigger":"cron",...}`.
 
-Correct behaviour never depends on the dashboard being open.
+Correct behaviour never depends on the dashboard being open. If a tick takes longer than 20 s, `/api/tick` answers `202 {"still_running":true}` before cron-job.org's 30 s timeout, and the tick keeps running in the background (Next.js `after()`, up to 60 s).
+
+### Is Gmail live? (monitoring)
+Every tick reads the inbox, even when no run is open, and records the time. `GET /api/health` reports:
+- `gmail`: the refresh token works **and** the authorised account equals `GMAIL_SENDER` (`gmail_account`, `sender_matches`).
+- `monitoring.inbox_monitored`: the inbox was read in the last 3 minutes (`last_inbox_read_seconds_ago`).
+- `monitoring.cron_active`: cron-job.org called `/api/tick` in the last 3 minutes.
+
+The dashboard header shows the same thing as a pill: **Gmail live · inbox checked 25s ago**.
+
+**Live-mode checklist after a deploy**
+1. `/api/health` → `gmail: true`, `sender_matches: true`, `database: true`.
+2. Create the cron-job.org job, wait 2 minutes, then check `/api/health` → `monitoring.cron_active: true`, `inbox_monitored: true`.
+3. Upload a small list addressed to your own `+test` addresses → invites arrive in Gmail.
+4. Reply from a *different* mailbox (the inbox query is `-from:me`, so replies from the sending account itself are skipped). Within about 1 minute the guest's status changes and an ack email arrives in the same thread.
+
+The OAuth refresh token only stops working if it is revoked (for example `gmail-oauth logout`, removing app access in the Google account, or a password reset). If that happens, `gmail` turns `false` in health and every send is logged as `FAILED` with the reason. Fix it by generating a new token and updating `GOOGLE_REFRESH_TOKEN` in Vercel.
 
 ## API
 
