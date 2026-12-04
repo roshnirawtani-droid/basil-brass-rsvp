@@ -264,4 +264,6 @@ footer { margin-top: 36px; text-align: center; font-size: 12px; color: var(--mut
   .run-title { font-size: 30px; }
   .timeline li { grid-template-columns: 1fr; gap: 2px; }
   .brand-name { font-size: 15px; }
+  .topbar { flex-wrap: wrap; row-gap: 10px; }
+  .icons { width: 100%; justify-content: space-between; }
 }

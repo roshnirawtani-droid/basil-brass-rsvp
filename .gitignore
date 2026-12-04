@@ -7,3 +7,4 @@ next-env.d.ts
 .env
 .env*.local
 *.log
+test-data/26_too_large.xlsx

@@ -1,0 +1,190 @@
+[
+  {
+    "file": "01_valid_sample.xlsx",
+    "expect": "accepted",
+    "guests": 5,
+    "warnings": 0,
+    "note": "Clean list: 5 guests, G004 is VIP."
+  },
+  {
+    "file": "02_valid_e2e_5min.xlsx",
+    "expect": "accepted",
+    "guests": 6,
+    "warnings": 0,
+    "note": "Demo run: capacity 4, 1-min reminders, 5-min window. G005 VIP. Reply: G001 yes+wife veg, G002 yes (no food), G003 maybe, G004 stop, G005 silent, G006 'we are 3' (waitlisted)."
+  },
+  {
+    "file": "03_valid_120_guests.xlsx",
+    "expect": "accepted",
+    "guests": 120,
+    "warnings": 0,
+    "note": "Large list: invites go out in batches of 10."
+  },
+  {
+    "file": "04_valid_1_guest.xlsx",
+    "expect": "accepted",
+    "guests": 1,
+    "warnings": 0,
+    "note": "Single guest, capacity 1."
+  },
+  {
+    "file": "05_valid_messy_format.xlsx",
+    "expect": "accepted",
+    "guests": 3,
+    "warnings": 0,
+    "note": "Header/sheet case, spaces, blank row, extra sheet + column, numbers stored as text, y/1/false VIP values."
+  },
+  {
+    "file": "06_valid_capacity_smaller_than_party.xlsx",
+    "expect": "accepted",
+    "guests": 3,
+    "warnings": 0,
+    "note": "Capacity 2: a party of 3 cannot be seated (waitlisted), a later single guest still fits."
+  },
+  {
+    "file": "07_warnings_all.xlsx",
+    "expect": "accepted",
+    "guests": 2,
+    "warnings": 4,
+    "note": "Blank VIP, reminder gap >= window, window > 120 min, two Event rows."
+  },
+  {
+    "file": "10_invalid_email.xlsx",
+    "expect": "rejected",
+    "errors_match": [
+      "Guests row 4 (G003): \"neha@\" is not a valid email."
+    ],
+    "note": "Bad email on row 4. Host gets the rejection email; no guest emails."
+  },
+  {
+    "file": "11_duplicate_guest_id.xlsx",
+    "expect": "rejected",
+    "errors_match": [
+      "duplicate guest_id"
+    ],
+    "note": "G001 twice."
+  },
+  {
+    "file": "12_duplicate_email.xlsx",
+    "expect": "rejected",
+    "errors_match": [
+      "duplicate email"
+    ],
+    "note": "Same email (different case)."
+  },
+  {
+    "file": "13_missing_guests_sheet.xlsx",
+    "expect": "rejected",
+    "errors_match": [
+      "Sheet \"Guests\" is missing."
+    ],
+    "note": "No Guests sheet."
+  },
+  {
+    "file": "14_missing_event_sheet.xlsx",
+    "expect": "rejected",
+    "errors_match": [
+      "Sheet \"Event\" is missing."
+    ],
+    "note": "No Event sheet (host cannot be emailed)."
+  },
+  {
+    "file": "15_missing_column.xlsx",
+    "expect": "rejected",
+    "errors_match": [
+      "column(s) missing: email"
+    ],
+    "note": "Guests sheet without the email column."
+  },
+  {
+    "file": "16_empty_guest_list.xlsx",
+    "expect": "rejected",
+    "errors_match": [
+      "guest list is empty"
+    ],
+    "note": "Headers only."
+  },
+  {
+    "file": "17_missing_guest_fields.xlsx",
+    "expect": "rejected",
+    "errors_match": [
+      "guest_id is missing",
+      "name is missing",
+      "email is missing"
+    ],
+    "note": "One row each missing guest_id, name, email."
+  },
+  {
+    "file": "18_no_event_row.xlsx",
+    "expect": "rejected",
+    "errors_match": [
+      "no event row"
+    ],
+    "note": "Event sheet with headers only."
+  },
+  {
+    "file": "19_missing_event_id.xlsx",
+    "expect": "rejected",
+    "errors_match": [
+      "event_id is missing"
+    ],
+    "note": "Subject will use [UNKNOWN]."
+  },
+  {
+    "file": "20_bad_host_email.xlsx",
+    "expect": "rejected",
+    "errors_match": [
+      "host_email"
+    ],
+    "note": "Invalid host_email (host cannot be notified)."
+  },
+  {
+    "file": "21_bad_capacity.xlsx",
+    "expect": "rejected",
+    "errors_match": [
+      "venue_capacity"
+    ],
+    "note": "Capacity not a whole number."
+  },
+  {
+    "file": "22_bad_minutes.xlsx",
+    "expect": "rejected",
+    "errors_match": [
+      "reminder_gap_minutes",
+      "rsvp_window_minutes"
+    ],
+    "note": "Zero / non-numeric minutes."
+  },
+  {
+    "file": "23_corrupt.xlsx",
+    "expect": "rejected",
+    "errors_match": [
+      "corrupt"
+    ],
+    "note": "Looks like a zip, isn't one."
+  },
+  {
+    "file": "24_not_excel.csv",
+    "expect": "rejected",
+    "errors_match": [
+      "not an .xlsx"
+    ],
+    "note": "Wrong file type."
+  },
+  {
+    "file": "25_empty_file.xlsx",
+    "expect": "rejected",
+    "errors_match": [
+      "empty"
+    ],
+    "note": "0-byte file."
+  },
+  {
+    "file": "26_too_large.xlsx",
+    "expect": "rejected",
+    "errors_match": [
+      "5 MB"
+    ],
+    "note": "Over 5 MB (not committed to git)."
+  }
+]

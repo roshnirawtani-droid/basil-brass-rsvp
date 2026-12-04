@@ -58,7 +58,7 @@ export const GET = safe(async () => {
   let gemini_error: string | undefined;
   if (process.env.GEMINI_API_KEY) {
     try {
-      const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+      const model = process.env.GEMINI_MODEL || "gemini-3.5-flash";
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}`, {
         headers: { "x-goog-api-key": process.env.GEMINI_API_KEY },
         signal: AbortSignal.timeout(5000),

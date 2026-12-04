@@ -63,8 +63,8 @@ const RESPONSE_SCHEMA = {
   propertyOrdering: ["intent", "opt_out", "plus_ones", "people", "confidence", "reason"],
 };
 
-export const DEFAULT_MODEL = "gemini-2.5-flash";
-export const DEFAULT_FALLBACK = "gemini-2.5-flash-lite";
+export const DEFAULT_MODEL = "gemini-3.5-flash";
+export const DEFAULT_FALLBACK = "gemini-3.5-flash-lite";
 const TIMEOUT_MS = 8000;
 
 function withTimeout<T>(p: Promise<T>, ms: number, ac: AbortController): Promise<T> {

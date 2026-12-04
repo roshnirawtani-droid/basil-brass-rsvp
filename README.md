@@ -87,7 +87,7 @@ Without `DATABASE_URL` the app uses an in-memory store locally. On Vercel it rep
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` | Gmail API OAuth2 (scopes: `gmail.readonly` + `gmail.compose`, or `gmail.send`) |
 | `GMAIL_SENDER` | The Gmail address that sends and receives |
 | `GEMINI_API_KEY` | Google AI Studio key (`AIza…`) |
-| `GEMINI_MODEL` / `GEMINI_FALLBACK_MODEL` | Default `gemini-2.5-flash` / `gemini-2.5-flash-lite` |
+| `GEMINI_MODEL` / `GEMINI_FALLBACK_MODEL` | Default `gemini-3.5-flash` / `gemini-3.5-flash-lite` |
 | `DATABASE_URL` | Neon Postgres pooled connection string |
 | `CRON_SECRET` | Required by `/api/tick?key=` for the cron job |
 | `HOST_KEY` | Required (`x-host-key` header) for host-only actions |
