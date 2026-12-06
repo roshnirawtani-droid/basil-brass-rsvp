@@ -104,6 +104,8 @@ Vercel Hobby cron only runs once a day, so an external scheduler drives the minu
 3. Schedule: **every 1 minute**. Request method: GET. Timeout: 30 s (the maximum on the free plan).
 4. Save, then **Test run**. The response should be JSON like `{"ok":true,"trigger":"cron",...}`.
 
+**Backup scheduler (GitHub Actions):** `.github/workflows/tick.yml` calls the same URL every 5 minutes (GitHub's minimum; runs may be delayed a few minutes). It reads the URL from the repo secret `TICK_URL`. Running both schedulers is safe: ticks are locked per run, so nothing is sent twice.
+
 Correct behaviour never depends on the dashboard being open. If a tick takes longer than 20 s, `/api/tick` answers `202 {"still_running":true}` before cron-job.org's 30 s timeout, and the tick keeps running in the background (Next.js `after()`, up to 60 s).
 
 ### Is Gmail live? (monitoring)

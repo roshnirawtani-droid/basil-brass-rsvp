@@ -1,0 +1,22 @@
+# Backup scheduler: calls the app's tick every 5 minutes (GitHub's minimum; runs can be delayed).
+# The primary scheduler is cron-job.org (every minute). Both are safe together: ticks are locked per run.
+# Secret needed: TICK_URL = https://<app>.vercel.app/api/tick?key=<CRON_SECRET>
+name: tick
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch: {}
+permissions: {}
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Call /api/tick
+        env:
+          TICK_URL: ${{ secrets.TICK_URL }}
+        run: |
+          if [ -z "$TICK_URL" ]; then echo "TICK_URL secret is not set"; exit 1; fi
+          code=$(curl -s -o out.json -w "%{http_code}" --max-time 90 "$TICK_URL")
+          echo "HTTP $code"; head -c 400 out.json; echo
+          case "$code" in 200|202) exit 0 ;; *) exit 1 ;; esac
