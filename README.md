@@ -111,8 +111,8 @@ Correct behaviour never depends on the dashboard being open. If a tick takes lon
 ### Is Gmail live? (monitoring)
 Every tick reads the inbox, even when no run is open, and records the time. `GET /api/health` reports:
 - `gmail`: the refresh token works **and** the authorised account equals `GMAIL_SENDER` (`gmail_account`, `sender_matches`).
-- `monitoring.inbox_monitored`: the inbox was read in the last 3 minutes (`last_inbox_read_seconds_ago`).
-- `monitoring.cron_active`: cron-job.org called `/api/tick` in the last 3 minutes.
+- `monitoring.inbox_monitored`: the inbox was read in the last 10 minutes (`last_inbox_read_seconds_ago`).
+- `monitoring.cron_active`: a scheduler (cron-job.org every minute, or the GitHub Actions backup every 5) called `/api/tick` in the last 10 minutes.
 
 The dashboard header shows the same thing as a pill: **Gmail live · inbox checked 25s ago**.
 

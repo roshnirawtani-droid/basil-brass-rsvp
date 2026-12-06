@@ -46,12 +46,12 @@ export const GET = safe(async () => {
   const inboxAge = ageSec(lastInbox?.at);
   const cronAge = ageSec(lastCron?.at);
   const monitoring = {
-    inbox_monitored: inboxAge !== null && inboxAge <= 180,
+    inbox_monitored: inboxAge !== null && inboxAge <= 600,
     last_inbox_read_at: lastInbox?.at ?? null,
     last_inbox_read_seconds_ago: inboxAge,
     last_cron_tick_at: lastCron?.at ?? null,
     last_cron_tick_seconds_ago: cronAge,
-    cron_active: cronAge !== null && cronAge <= 180,
+    cron_active: cronAge !== null && cronAge <= 600,
     last_tick_errors: lastTick?.errors ?? [],
   };
   let gemini = false;
