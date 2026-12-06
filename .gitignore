@@ -8,3 +8,6 @@ next-env.d.ts
 .env*.local
 *.log
 test-data/26_too_large.xlsx
+
+.vercel
+.env*
