@@ -1,5 +1,8 @@
-# Backup scheduler: calls the app's tick every 5 minutes (GitHub's minimum; runs can be delayed).
-# The primary scheduler is cron-job.org (every minute). Both are safe together: ticks are locked per run.
+# Scheduler: calls the app's /api/tick once a minute, with no external account needed.
+# GitHub can only START a scheduled run every 5 minutes (and may start it late), so each run
+# calls the tick every 60 s for ~10 minutes. A newer run cancels the older one, so runs overlap
+# and the minute-by-minute checks continue without gaps.
+# cron-job.org (every minute) can be added too; both together are safe because ticks are locked per run.
 # Secret needed: TICK_URL = https://<app>.vercel.app/api/tick?key=<CRON_SECRET>
 name: tick
 on:
@@ -7,16 +10,25 @@ on:
     - cron: "*/5 * * * *"
   workflow_dispatch: {}
 permissions: {}
+concurrency:
+  group: tick
+  cancel-in-progress: true
 jobs:
   tick:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 13
     steps:
-      - name: Call /api/tick
+      - name: Call /api/tick every minute for 10 minutes
         env:
           TICK_URL: ${{ secrets.TICK_URL }}
         run: |
           if [ -z "$TICK_URL" ]; then echo "TICK_URL secret is not set"; exit 1; fi
-          code=$(curl -s -o out.json -w "%{http_code}" --max-time 90 "$TICK_URL")
-          echo "HTTP $code"; head -c 400 out.json; echo
-          case "$code" in 200|202) exit 0 ;; *) exit 1 ;; esac
+          fails=0
+          for i in $(seq 1 10); do
+            start=$(date +%s)
+            code=$(curl -s -o out.json -w "%{http_code}" --max-time 55 "$TICK_URL" || echo 000)
+            echo "$(date -u +%H:%M:%S) tick $i: HTTP $code $(head -c 200 out.json)"
+            case "$code" in 200|202) ;; *) fails=$((fails+1)) ;; esac
+            [ "$i" -lt 10 ] && sleep $(( 60 - ($(date +%s) - start) > 0 ? 60 - ($(date +%s) - start) : 1 ))
+          done
+          [ "$fails" -lt 10 ] || exit 1
