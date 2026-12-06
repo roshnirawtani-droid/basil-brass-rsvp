@@ -285,6 +285,14 @@ export async function tick(opts: { runId?: string; trigger?: "cron" | "page" } =
         }
         const g = run.guests.find((x) => x.guest_id === guestId);
         if (!g) continue;
+        if (msg.automated) {
+          // a bounce or out-of-office in the guest's thread is not an RSVP
+          const what = msg.automated === "bounce" ? `Email to ${g.guest_id} bounced (delivery failed)` : `Automatic reply from ${g.guest_id} (e.g. out of office) ignored`;
+          run.log.push({ at: iso(), type: msg.automated === "bounce" ? "error" : "info", message: `${what}: "${msg.subject.slice(0, 120)}"` });
+          run.processedIds.push(msg.id);
+          done.push(msg.id);
+          continue;
+        }
         if (!g.threadIds.includes(msg.threadId)) g.threadIds.push(msg.threadId);
         await handleReply(run, g, msg.text);
         run.processedIds.push(msg.id);

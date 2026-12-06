@@ -93,6 +93,8 @@ export interface InboxMessage {
   subject: string;
   text: string;
   date: string;
+  /** set when the message is a bounce or an auto-reply, never a guest's own answer */
+  automated?: "bounce" | "auto_reply" | null;
 }
 
 export const INBOX_QUERY = "in:inbox -from:me newer_than:2d";
@@ -139,5 +141,27 @@ export async function getMessage(id: string): Promise<InboxMessage> {
   const fromRaw = h("from");
   const addr = (fromRaw.match(/<([^>]+)>/)?.[1] ?? fromRaw).trim().toLowerCase();
   const text = findPart(r.data.payload, "text/plain") ?? htmlToText(findPart(r.data.payload, "text/html") ?? r.data.snippet ?? "");
-  return { id, threadId: r.data.threadId ?? "", from: addr, subject: h("subject"), text, date: h("date") };
+  const automated = detectAutomated({
+    from: addr,
+    subject: h("subject"),
+    contentType: r.data.payload?.mimeType ?? h("content-type"),
+    autoSubmitted: h("auto-submitted"),
+    precedence: h("precedence"),
+    failedRecipients: h("x-failed-recipients"),
+    autoReply: h("x-autoreply") || h("x-autorespond") || h("x-auto-response-suppress"),
+  });
+  return { id, threadId: r.data.threadId ?? "", from: addr, subject: h("subject"), text, date: h("date"), automated };
+}
+
+/** Bounces and auto-replies (out of office etc.) must never be read as a guest's RSVP. */
+export function detectAutomated(m: {
+  from: string; subject: string; contentType?: string; autoSubmitted?: string; precedence?: string; failedRecipients?: string; autoReply?: string;
+}): "bounce" | "auto_reply" | null {
+  const from = m.from.toLowerCase();
+  const subj = m.subject.toLowerCase();
+  if (/^(mailer-daemon|postmaster)@/.test(from) || m.failedRecipients || /multipart\/report/i.test(m.contentType ?? "")
+    || /delivery status notification|undeliverable|delivery (has )?failed|mail delivery failed|returned mail|address not found/.test(subj)) return "bounce";
+  if ((m.autoSubmitted && m.autoSubmitted.toLowerCase() !== "no") || /^(auto_reply|bulk|junk)$/i.test((m.precedence ?? "").trim()) || m.autoReply
+    || /^(automatic reply|auto(matic)?[- ]?reply|out of (the )?office|autoreply)\b/.test(subj)) return "auto_reply";
+  return null;
 }

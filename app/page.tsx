@@ -644,7 +644,7 @@ function derive(run: RunView) {
   const withAllergies = counted.filter((g) => g.dietary.some((p) => p.allergies.length));
   const backup = run.guests.filter((g) => g.replies.some((r) => r.parsed?.source === "rules"));
   const opted = run.guests.filter((g) => g.optedOut);
-  const failed = run.log.filter((l) => l.type === "email" && l.ok === false);
+  const failed = run.log.filter((l) => (l.type === "email" && l.ok === false) || (l.type === "error" && /bounced/.test(l.message ?? "")));
   const waitlisted = run.final ? run.guests.filter((g) => run.final![g.guest_id]?.status === "WAITLISTED") : [];
   const ids = (gs: GuestView[]) => gs.map((g) => g.guest_id).join(", ");
   return {
@@ -666,7 +666,7 @@ function derive(run: RunView) {
       { t: "Allergies", n: withAllergies.length, d: ids(withAllergies) },
       { t: "Read by backup parser", n: backup.length, d: ids(backup) },
       { t: "Opted out", n: opted.length, d: ids(opted) },
-      { t: "Failed emails", n: failed.length, d: failed.slice(0, 3).map((f) => `${f.kind} → ${f.to}`).join("; ") },
+      { t: "Failed emails", n: failed.length, d: failed.slice(0, 3).map((f) => (f.type === "email" ? `${f.kind} → ${f.to}` : (f.message ?? "").split(":")[0])).join("; ") },
       { t: "Waitlisted", n: waitlisted.length, d: ids(waitlisted) },
       { t: "Defaulted to veg", n: defaulted, d: defaulted ? "No food preference given" : "" },
     ],
