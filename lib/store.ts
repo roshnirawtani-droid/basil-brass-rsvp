@@ -7,6 +7,9 @@
  */
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
 import type { Run } from "./types";
+import { installDnsFallback } from "./dns-fallback";
+
+installDnsFallback(); // local dev only: retries DNS through public resolvers when the network refuses lookups
 
 export class StoreError extends Error {}
 
