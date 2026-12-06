@@ -69,6 +69,8 @@ The latest clear answer before close wins. If only the keyword parser could read
 - Replies that arrive after close are logged ("Reply after close: ignored") and change nothing.
 - Guest emails are masked in public API responses and the CSV (`as***@example.com`).
 - Times in emails are shown in IST (Asia/Kolkata).
+- **Gmail sending limit:** Gmail allows about 2.5 sends per second per account. Sends are paced (about 2 per second) and retried when Gmail says "slow down". An upload sends as many invites as fit in about 45 s; the rest stay **queued** (`invites_queued` in the upload response) and each tick sends more until all are out. Reminders blocked by the limit are retried, not counted. A 120-guest list is fully invited within about 2 minutes.
+- **Bounces and auto-replies** ("Address not found", out-of-office) arriving in a guest's thread are logged and never read as an RSVP. Bounces show as failed emails on the host desk.
 
 ## Setup
 

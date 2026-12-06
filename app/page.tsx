@@ -19,7 +19,7 @@ interface RunView {
 }
 interface RunSummary { id: string; event_id: string; event_name: string; status: "open" | "closed"; createdAt: string; closeAt: string; guests: number; replied: number }
 type UploadResult =
-  | { ok: true; run_id: string; guests: number; invites_sent: number; invites_failed: number; close_at: string; warnings: string[] }
+  | { ok: true; run_id: string; guests: number; invites_sent: number; invites_failed: number; invites_queued?: number; close_at: string; warnings: string[] }
   | { ok: false; errors: string[]; host_notified: boolean; error?: string };
 
 const FOOD_LABEL: Record<Food, string> = { vegetarian: "Vegetarian", non_vegetarian: "Non-vegetarian", vegan: "Vegan", jain: "Jain", eggetarian: "Eggetarian" };
@@ -352,7 +352,8 @@ export default function Home() {
             {upload && upload.ok && (
               <div className="alert alert-ok" data-result="accepted" role="status">
                 <b>Accepted.</b> Run <code>{upload.run_id}</code>: {upload.guests} guests, {upload.invites_sent} invites sent
-                {upload.invites_failed ? `, ${upload.invites_failed} failed` : ""}. RSVPs close at {fmt(upload.close_at)}.
+                {upload.invites_failed ? `, ${upload.invites_failed} failed` : ""}
+                {upload.invites_queued ? `, ${upload.invites_queued} queued (they go out over the next minutes to stay within Gmail's sending limit)` : ""}. RSVPs close at {fmt(upload.close_at)}.
                 {upload.warnings.length > 0 && (
                   <ul className="alert-warn">{upload.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
                 )}

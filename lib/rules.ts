@@ -93,7 +93,7 @@ export function canEmailGuest(run: Pick<Run, "status" | "closeAt">, g: Guest, ki
   if (closed) return false;
   switch (kind) {
     case "invite":
-      return true;
+      return !g.invitedAt;
     case "reminder":
       return g.response === "none" && g.remindersSent < MAX_REMINDERS;
     case "clarify":

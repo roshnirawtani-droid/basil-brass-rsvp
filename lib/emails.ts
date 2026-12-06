@@ -148,17 +148,41 @@ export function rejectionMail(eventId: string | null, errors: string[]): Mail {
 const now = () => new Date().toISOString();
 const clip = (s: string) => (s.length > 2500 ? s.slice(0, 2500) + "…" : s);
 
-export async function emailGuest(run: Run, g: Guest, mail: Mail, opts: { wantMessageId?: boolean } = {}): Promise<boolean> {
+// Gmail allows ~250 quota units/second per user and a send costs 100, so keep to ~2 sends/second.
+const SEND_GAP_MS = 450;
+let nextSlot = 0;
+async function pace(): Promise<void> {
+  const nowMs = Date.now();
+  const at = Math.max(nowMs, nextSlot);
+  nextSlot = at + SEND_GAP_MS;
+  if (at > nowMs) await new Promise((r) => setTimeout(r, at - nowMs));
+}
+
+/** Paced send with up to 2 retries when Gmail says "slow down". */
+async function pacedSend(input: Parameters<typeof sendEmail>[0], opts: Parameters<typeof sendEmail>[1] = {}) {
+  await pace();
+  let res = await sendEmail(input, opts);
+  for (let i = 1; i <= 2 && !res.ok && res.rateLimited; i++) {
+    await new Promise((r) => setTimeout(r, 1500 * i));
+    await pace();
+    res = await sendEmail(input, opts);
+  }
+  return res;
+}
+
+export type SendOutcome = "sent" | "failed" | "rate_limited" | "blocked";
+
+export async function emailGuestOutcome(run: Run, g: Guest, mail: Mail, opts: { wantMessageId?: boolean } = {}): Promise<SendOutcome> {
   if (!canEmailGuest(run, g, mail.kind, Date.now())) {
     run.log.push({ at: now(), type: "info", message: `Blocked ${mail.kind} to ${g.guest_id} by canEmailGuest()` });
-    return false;
+    return "blocked";
   }
-  const res = await sendEmail(
+  const res = await pacedSend(
     { to: g.email, subject: mail.subject, body: mail.body, threadId: g.threadId, inReplyTo: g.messageId },
     opts,
   );
   const entry: LogEntry = { at: now(), type: "email", kind: mail.kind, to: g.email, subject: mail.subject, body: clip(mail.body), ok: res.ok, guest_id: g.guest_id };
-  if (!res.ok) entry.error = `FAILED: ${res.error}`;
+  if (!res.ok) entry.error = res.rateLimited ? `RATE LIMITED (will retry on the next tick): ${res.error}` : `FAILED: ${res.error}`;
   run.log.push(entry);
   if (res.ok) {
     if (res.threadId) {
@@ -167,11 +191,15 @@ export async function emailGuest(run: Run, g: Guest, mail: Mail, opts: { wantMes
     }
     if (res.messageId && !g.messageId) g.messageId = res.messageId;
   }
-  return res.ok;
+  return res.ok ? "sent" : res.rateLimited ? "rate_limited" : "failed";
+}
+
+export async function emailGuest(run: Run, g: Guest, mail: Mail, opts: { wantMessageId?: boolean } = {}): Promise<boolean> {
+  return (await emailGuestOutcome(run, g, mail, opts)) === "sent";
 }
 
 export async function emailHost(run: Run | null, to: string, mail: Mail): Promise<boolean> {
-  const res = await sendEmail({ to, subject: mail.subject, body: mail.body });
+  const res = await pacedSend({ to, subject: mail.subject, body: mail.body });
   if (run) {
     const entry: LogEntry = { at: now(), type: "email", kind: mail.kind, to, subject: mail.subject, body: clip(mail.body), ok: res.ok };
     if (!res.ok) entry.error = `FAILED: ${res.error}`;

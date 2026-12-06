@@ -8,7 +8,7 @@ import { classifyReply, keywordParse } from "./ai";
 import { sanitizeParsed } from "./rules";
 import { buildReport } from "./report";
 import {
-  ackMail, clarifyMail, emailGuest, emailHost, escalationMail, finalMail, inBatches, inviteMail, reminderMail, stripQuoted, waitlistMail,
+  ackMail, clarifyMail, emailGuest, emailGuestOutcome, emailHost, escalationMail, finalMail, inBatches, inviteMail, reminderMail, stripQuoted, waitlistMail,
 } from "./emails";
 import { getMessage, gmailMissing, listInboxIds, type InboxMessage } from "./gmail";
 import { getRun, listRuns, lockRun, markSeen, saveRun, seenFilter, setMeta, unlockRun } from "./store";
@@ -53,17 +53,33 @@ export function createRun(event: EventInfo, guests: GuestInput[], warnings: stri
   };
 }
 
-export async function sendInvites(run: Run): Promise<{ sent: number; failed: number }> {
+export const MAX_INVITE_ATTEMPTS = 3;
+
+/** Guests whose invite has not gone out yet (rate-limited or a temporary failure) and may still be retried. */
+export const inviteQueued = (g: Guest) => !g.invitedAt && (g.inviteAttempts ?? 0) < MAX_INVITE_ATTEMPTS;
+
+/**
+ * Sends queued invites, paced to Gmail's per-user rate limit, until `deadlineMs`.
+ * Whatever is left stays queued and the next tick sends it, so a big list never loses guests.
+ */
+export async function sendInvites(run: Run, deadlineMs = Date.now() + 45_000): Promise<{ sent: number; failed: number; queued: number }> {
   let sent = 0;
   let failed = 0;
-  const at = iso();
-  await inBatches(run.guests, 10, async (g) => {
-    g.invitedAt = at;
-    const ok = await emailGuest(run, g, inviteMail(run, g), { wantMessageId: true });
-    if (ok) sent++;
-    else failed++;
+  const todo = run.guests.filter(inviteQueued);
+  await inBatches(todo, 3, async (g) => {
+    if (Date.now() > deadlineMs || run.status !== "open") return;
+    const r = await emailGuestOutcome(run, g, inviteMail(run, g), { wantMessageId: true });
+    if (r === "sent") {
+      g.invitedAt = iso();
+      sent++;
+      return;
+    }
+    if (r === "rate_limited") return; // not counted as an attempt; retried by the next tick
+    g.inviteAttempts = (g.inviteAttempts ?? 0) + 1;
+    if (r === "failed" && !inviteQueued(g)) failed++;
   });
-  return { sent, failed };
+  const queued = run.guests.filter(inviteQueued).length;
+  return { sent, failed: run.guests.filter((g) => !g.invitedAt && !inviteQueued(g)).length, queued };
 }
 
 // ---------------------------------------------------------------------------
@@ -144,13 +160,20 @@ export async function processTimers(run: Run, nowMs = Date.now()): Promise<void>
       await applyParsed(run, g, parsed, g.pending.text);
     }
   }
+  // invites still queued (big lists / Gmail rate limit)
+  const deadline = Date.now() + 35_000;
+  if (run.guests.some(inviteQueued)) {
+    const r = await sendInvites(run, deadline);
+    if (r.sent) run.log.push({ at: iso(), type: "info", message: `Queued invites: ${r.sent} sent, ${r.queued} still queued` });
+  }
   // reminders
   const gap = run.event.reminder_gap_minutes;
   const closeMs = Date.parse(run.closeAt);
-  const due = run.guests.map((g) => [g, dueReminder(g, gap, closeMs, nowMs)] as const).filter(([, n]) => n > 0);
-  await inBatches(due, 10, async ([g, n]) => {
-    await emailGuest(run, g, reminderMail(run, g, n));
-    g.remindersSent = n; // counted per attempt so a failing address is never retried endlessly
+  const due = run.guests.map((g) => [g, dueReminder(g, gap, closeMs, Date.now())] as const).filter(([, n]) => n > 0);
+  await inBatches(due, 3, async ([g, n]) => {
+    if (Date.now() > deadline + 10_000) return; // the rest go out on the next tick
+    const r = await emailGuestOutcome(run, g, reminderMail(run, g, n));
+    if (r !== "rate_limited") g.remindersSent = n; // counted per attempt so a failing address is never retried endlessly
   });
 }
 

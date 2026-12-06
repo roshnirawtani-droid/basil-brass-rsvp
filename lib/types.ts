@@ -61,6 +61,8 @@ export interface Guest extends GuestInput {
   people: Person[];
   repliedAt: string | null;
   invitedAt: string | null;
+  /** invite attempts so far (an invite blocked by Gmail's rate limit stays queued and is retried by the tick) */
+  inviteAttempts?: number;
   threadId: string | null;
   threadIds: string[];
   messageId: string | null;

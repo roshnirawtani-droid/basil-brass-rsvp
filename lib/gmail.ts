@@ -50,6 +50,8 @@ export interface SendResult {
   threadId?: string;
   messageId?: string;
   error?: string;
+  /** Gmail said "slow down" (per-user rate limit / quota): safe to retry later */
+  rateLimited?: boolean;
 }
 
 export async function sendEmail(m: SendInput, opts: { wantMessageId?: boolean } = {}): Promise<SendResult> {
@@ -81,8 +83,11 @@ export async function sendEmail(m: SendInput, opts: { wantMessageId?: boolean } 
     }
     return out;
   } catch (e) {
-    const err = e as { message?: string; response?: { data?: { error?: { message?: string } } } };
-    return { ok: false, error: (err.response?.data?.error?.message || err.message || "send failed").slice(0, 300) };
+    const err = e as { message?: string; code?: number | string; status?: number; response?: { status?: number; data?: { error?: { message?: string } } } };
+    const msg = (err.response?.data?.error?.message || err.message || "send failed").slice(0, 300);
+    const status = Number(err.response?.status ?? err.status ?? err.code);
+    const rateLimited = status === 429 || /quota exceeded|rate ?limit|too many (concurrent )?requests|try again later/i.test(msg);
+    return { ok: false, error: msg, rateLimited };
   }
 }
 

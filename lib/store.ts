@@ -142,7 +142,7 @@ export async function del(key: string): Promise<void> {
   });
 }
 
-export const lockRun = (id: string) => setNx(`lock:${id}`, 50);
+export const lockRun = (id: string) => setNx(`lock:${id}`, 60); // >= function maxDuration, so a lock never expires mid-tick
 export const unlockRun = (id: string) => del(`lock:${id}`);
 
 /** Acquire the run lock, waiting up to `waitMs`. */

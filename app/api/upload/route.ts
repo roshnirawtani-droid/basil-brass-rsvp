@@ -48,10 +48,11 @@ export const POST = safe(async (req: Request) => {
   await lockRun(run.id); // ticks skip this run while invites go out
   let sent = 0;
   let failed = 0;
+  let queued = 0;
   try {
     await saveRun(run); // run exists even if sending is slow
-    ({ sent, failed } = await sendInvites(run));
-    run.log.push({ at: new Date().toISOString(), type: "info", message: `Invites: ${sent} sent, ${failed} failed` });
+    ({ sent, failed, queued } = await sendInvites(run, Date.now() + 45_000));
+    run.log.push({ at: new Date().toISOString(), type: "info", message: `Invites: ${sent} sent, ${failed} failed${queued ? `, ${queued} queued (sent by the next ticks, Gmail rate limit)` : ""}` });
     await saveRun(run);
   } finally {
     await unlockRun(run.id).catch(() => {});
@@ -62,6 +63,7 @@ export const POST = safe(async (req: Request) => {
     guests: run.guests.length,
     invites_sent: sent,
     invites_failed: failed,
+    invites_queued: queued,
     close_at: run.closeAt,
     warnings: run.warnings,
   });
